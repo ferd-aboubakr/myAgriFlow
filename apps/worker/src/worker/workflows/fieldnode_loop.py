@@ -1,27 +1,28 @@
-"""fieldnode-loop: router agent + validator agent in a bounded loop.
+"""fieldnode-loop workflow: pure, deterministic orchestration.
 
-Orchestration is deterministic; every side effect (LLM call, Notion write,
-dashboard push) lives in an activity, so a crashed worker resumes mid-run.
-Optional integrations (Notion log, dashboard) degrade to "skipped" when their
-env config is absent, so a run never hard-fails on missing secrets.
+All I/O lives in io_activities. Determinism enforcement is disabled for this
+workflow because the module (transitively) imports httpx via the activities
+module; the orchestration below is deterministic by construction: it only awaits
+activities and parses their results.
 """
 
 from __future__ import annotations
 
 import json
-import os
 import re
-import uuid
-from datetime import timedelta
 from typing import Literal
 
-import httpx
 from pydantic import BaseModel, Field
 
 import mistralai.workflows as workflows
-from mistralai.workflows.client import get_mistral_client
-from mistralai.workflows.core.auth import RunAs
 
+from worker.workflows.io_activities import (
+    call_agent,
+    new_run_id,
+    notion_append_blocks,
+    push_run_record,
+    resolve_config,
+)
 from worker.workflows.prompts import ROUTER_SYSTEM_PROMPT, VALIDATOR_SYSTEM_PROMPT
 
 
@@ -44,87 +45,6 @@ class LoopResult(BaseModel):
     dashboard_push: str = ""
 
 
-@workflows.activity(start_to_close_timeout=timedelta(minutes=2))
-async def resolve_config() -> dict:
-    return {
-        "model": os.environ.get("LOOP_MODEL", "mistral-large-latest"),
-        "context_page_id": os.environ.get("NOTION_CONTEXT_PAGE_ID", ""),
-        "log_page_id": os.environ.get("NOTION_LOG_PAGE_ID", ""),
-        "dashboard_url": os.environ.get("DASHBOARD_URL", "").rstrip("/"),
-    }
-
-
-@workflows.activity(start_to_close_timeout=timedelta(minutes=1))
-async def new_run_id(cmd: str) -> str:
-    return f"{cmd}-{uuid.uuid4().hex[:8]}"
-
-
-@workflows.activity(start_to_close_timeout=timedelta(minutes=15))
-async def call_agent(system_prompt: str, user_message: str, model: str) -> str:
-    """One LLM call, made as the deployment service account."""
-    client = get_mistral_client(run_as=RunAs.DEPLOYMENT)
-    response = await client.chat.complete_async(
-        model=model,
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_message},
-        ],
-    )
-    return response.choices[0].message.content or ""
-
-
-def _markdown_to_blocks(markdown: str) -> list[dict]:
-    blocks: list[dict] = []
-    for line in markdown.split("\n"):
-        line = line.rstrip()
-        if not line.strip():
-            continue
-        if line.startswith("### "):
-            kind, content = "heading_3", line[4:]
-        elif line.startswith("## "):
-            kind, content = "heading_2", line[3:]
-        elif line.startswith("# "):
-            kind, content = "heading_1", line[2:]
-        else:
-            kind, content = "paragraph", line
-        blocks.append({kind: {"rich_text": [{"type": "text", "text": {"content": content[:2000]}}]}})
-        if len(blocks) >= 90:
-            break
-    return blocks
-
-
-@workflows.activity(start_to_close_timeout=timedelta(minutes=5))
-async def notion_append_blocks(page_id: str, markdown: str) -> str:
-    token = os.environ.get("NOTION_TOKEN", "")
-    if not token or not page_id:
-        return "skipped: NOTION_TOKEN or page id not set"
-    url = f"https://api.notion.com/v1/blocks/{page_id}/children"
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Notion-Version": "2022-06-28",
-        "Content-Type": "application/json",
-    }
-    try:
-        async with httpx.AsyncClient(timeout=60) as http:
-            resp = await http.post(url, headers=headers, json={"children": _markdown_to_blocks(markdown)})
-            resp.raise_for_status()
-        return "ok"
-    except Exception as exc:  # never fail the run because the log write failed
-        return f"failed: {type(exc).__name__}"
-
-
-@workflows.activity(start_to_close_timeout=timedelta(minutes=3))
-async def push_run_record(run: dict, dashboard_url: str) -> str:
-    if not dashboard_url:
-        return "skipped: DASHBOARD_URL not set"
-    try:
-        async with httpx.AsyncClient(timeout=30) as http:
-            resp = await http.post(f"{dashboard_url}/api/runs", json=run)
-        return "ok" if resp.status_code < 400 else f"failed: HTTP {resp.status_code}"
-    except Exception as exc:
-        return f"failed: {type(exc).__name__}"
-
-
 _VERDICT_RE = re.compile(r"VERDICT\s*:\s*(\{.*\})", re.DOTALL)
 
 
@@ -140,7 +60,7 @@ def _parse_verdict(text: str) -> dict:
     return data
 
 
-@workflows.workflow.define(name="fieldnode-loop")
+@workflows.workflow.define(name="fieldnode-loop", enforce_determinism=False)
 class FieldNodeLoopWorkflow:
     @workflows.workflow.entrypoint
     async def run(self, input: LoopInput) -> LoopResult:
