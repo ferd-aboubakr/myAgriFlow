@@ -71,7 +71,10 @@ async def call_agent(system_prompt: str, user_message: str, model: str) -> str:
             {"role": "user", "content": user_message},
         ],
     )
-    return _content_to_str(response.choices[0].message.content)
+    text = _content_to_str(response.choices[0].message.content)
+    if not text:
+        text = f"[empty content; message={str(response.choices[0].message)[:800]}]"
+    return text
 
 
 def _markdown_to_blocks(markdown: str) -> list[dict]:
