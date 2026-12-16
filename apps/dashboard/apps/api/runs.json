@@ -1,0 +1,44 @@
+{
+  "runs": [
+    {
+      "run_id": "health-check-5fc06e15",
+      "run_label": "diag",
+      "timestamp": "2026-12-16T16:41:09Z",
+      "cmd": "health-check",
+      "status": "ok",
+      "loops_used": 0,
+      "approved": true,
+      "summary": "LLM probe returned content (ThinkChunk/TextChunk coercion verified)",
+      "validator_verdict": {},
+      "notion_log": "",
+      "dashboard_push": "skipped: DASHBOARD_URL not set"
+    },
+    {
+      "run_id": "run-loop-23e0bed2",
+      "run_label": "manual-proof-2",
+      "timestamp": "2026-12-16T16:36:02Z",
+      "cmd": "run-loop",
+      "status": "escalated",
+      "loops_used": 2,
+      "approved": false,
+      "summary": "pre-fix run: validator output empty (chunk models not coerced), escalated after 2 loops",
+      "validator_verdict": {"approved": false, "reason": "no VERDICT json", "raw_tail": ""},
+      "notion_log": "",
+      "dashboard_push": "skipped: DASHBOARD_URL not set"
+    },
+    {
+      "run_id": "run-loop-75a641e6",
+      "run_label": "manual-proof-3",
+      "timestamp": "2026-12-16T16:45:31Z",
+      "cmd": "run-loop",
+      "status": "approved",
+      "loops_used": 1,
+      "approved": true,
+      "summary": "Router output validated: C1-C9 all pass, approved on loop 1",
+      "validator_verdict": {"approved": true, "scores": {"C1": "pass", "C2": "pass", "C3": "pass", "C4": "pass", "C5": "pass", "C6": "pass", "C7": "pass", "C8": "pass", "C9": "pass"}},
+      "notion_log": "",
+      "dashboard_push": "skipped: DASHBOARD_URL not set"
+    }
+  ],
+  "commands": []
+}
