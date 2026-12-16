@@ -32,32 +32,44 @@ async def new_run_id(cmd: str) -> str:
     return f"{cmd}-{uuid.uuid4().hex[:8]}"
 
 
-def _content_to_str(content: object) -> str:
-    """Coerce a chat content payload (str, or list of text/thinking blocks) to plain text.
+def _block_text(block: object) -> str:
+    """Extract text from one content chunk (str, dict, or SDK chunk model)."""
+    if block is None:
+        return ""
+    if isinstance(block, str):
+        return block
+    # SDK chunk models (TextChunk, ThinkChunk, ...) expose .text / .thinking attrs
+    text = getattr(block, "text", None)
+    if isinstance(text, str):
+        return text
+    if isinstance(block, dict):
+        t = block.get("text")
+        if isinstance(t, str):
+            return t
+    thinking = getattr(block, "thinking", None)
+    if thinking is None and isinstance(block, dict):
+        thinking = block.get("thinking")
+    if isinstance(thinking, (list, tuple)):
+        return "\n".join(p for p in (_block_text(t) for t in thinking) if p)
+    if isinstance(thinking, str):
+        return thinking
+    return ""
 
-    The SDK can return content as a list of blocks; Temporal validates activity
-    returns against the str return hint, so this must always produce a str.
+
+def _content_to_str(content: object) -> str:
+    """Coerce a chat content payload (str, list of chunks, or single chunk) to plain text.
+
+    The SDK returns content as a list of chunk models (TextChunk/ThinkChunk), not
+    dicts; Temporal validates activity returns against the str hint, so this
+    must always produce a str.
     """
     if content is None:
         return ""
     if isinstance(content, str):
         return content
-    if isinstance(content, list):
-        parts: list[str] = []
-        for block in content:
-            if isinstance(block, str):
-                parts.append(block)
-            elif isinstance(block, dict):
-                text = block.get("text")
-                if isinstance(text, str):
-                    parts.append(text)
-                thinking = block.get("thinking")
-                if isinstance(thinking, list):
-                    for t in thinking:
-                        if isinstance(t, dict) and isinstance(t.get("text"), str):
-                            parts.append(t["text"])
-        return "\n".join(p for p in parts if p)
-    return str(content)
+    if isinstance(content, (list, tuple)):
+        return "\n".join(p for p in (_block_text(b) for b in content) if p)
+    return _block_text(content) or str(content)
 
 
 @workflows.activity(start_to_close_timeout=timedelta(minutes=15))
@@ -71,10 +83,7 @@ async def call_agent(system_prompt: str, user_message: str, model: str) -> str:
             {"role": "user", "content": user_message},
         ],
     )
-    text = _content_to_str(response.choices[0].message.content)
-    if not text:
-        text = f"[empty content; message={str(response.choices[0].message)[:800]}]"
-    return text
+    return _content_to_str(response.choices[0].message.content)
 
 
 def _markdown_to_blocks(markdown: str) -> list[dict]:
