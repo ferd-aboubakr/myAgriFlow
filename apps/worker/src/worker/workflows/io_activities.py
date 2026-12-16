@@ -32,6 +32,34 @@ async def new_run_id(cmd: str) -> str:
     return f"{cmd}-{uuid.uuid4().hex[:8]}"
 
 
+def _content_to_str(content: object) -> str:
+    """Coerce a chat content payload (str, or list of text/thinking blocks) to plain text.
+
+    The SDK can return content as a list of blocks; Temporal validates activity
+    returns against the str return hint, so this must always produce a str.
+    """
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts: list[str] = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict):
+                text = block.get("text")
+                if isinstance(text, str):
+                    parts.append(text)
+                thinking = block.get("thinking")
+                if isinstance(thinking, list):
+                    for t in thinking:
+                        if isinstance(t, dict) and isinstance(t.get("text"), str):
+                            parts.append(t["text"])
+        return "\n".join(p for p in parts if p)
+    return str(content)
+
+
 @workflows.activity(start_to_close_timeout=timedelta(minutes=15))
 async def call_agent(system_prompt: str, user_message: str, model: str) -> str:
     """One LLM call, made as the deployment service account."""
@@ -43,7 +71,7 @@ async def call_agent(system_prompt: str, user_message: str, model: str) -> str:
             {"role": "user", "content": user_message},
         ],
     )
-    return response.choices[0].message.content or ""
+    return _content_to_str(response.choices[0].message.content)
 
 
 def _markdown_to_blocks(markdown: str) -> list[dict]:
