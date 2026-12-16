@@ -45,19 +45,37 @@ class LoopResult(BaseModel):
     dashboard_push: str = ""
 
 
-_VERDICT_RE = re.compile(r"VERDICT\s*:\s*(\{.*\})", re.DOTALL)
-
-
 def _parse_verdict(text: str) -> dict:
-    match = _VERDICT_RE.search(text)
-    if not match:
-        return {"approved": False, "reason": "no VERDICT json", "raw_tail": text[-400:]}
-    try:
-        data = json.loads(match.group(1))
-    except json.JSONDecodeError:
-        return {"approved": False, "reason": "verdict json invalid"}
-    data.setdefault("approved", False)
-    return data
+    """Extract the validator verdict JSON, tolerating code fences and trailing prose.
+
+    Prefers a JSON object after a VERDICT marker; otherwise scans the whole text
+    for the first parseable JSON object containing an "approved" key.
+    """
+    decoder = json.JSONDecoder()
+    candidates = []
+    marker = re.search(r"VERDICT\s*:?", text, re.IGNORECASE)
+    if marker:
+        candidates.append(text[marker.end():])
+    candidates.append(text)
+    fallback = None
+    for cand in candidates:
+        idx = cand.find("{")
+        while idx != -1:
+            try:
+                obj, _ = decoder.raw_decode(cand[idx:])
+            except json.JSONDecodeError:
+                obj = None
+            if isinstance(obj, dict):
+                if "approved" in obj:
+                    obj.setdefault("approved", False)
+                    return obj
+                if fallback is None:
+                    fallback = obj
+            idx = cand.find("{", idx + 1)
+    if fallback is not None:
+        fallback["approved"] = bool(fallback.get("approved", False))
+        return fallback
+    return {"approved": False, "reason": "no VERDICT json", "raw_tail": text[-400:]}
 
 
 @workflows.workflow.define(name="fieldnode-loop", enforce_determinism=False)
