@@ -114,9 +114,17 @@ class FieldNodeLoopWorkflow:
         verdict: dict = {}
         for attempt in range(1, input.max_loops + 1):
             loops_used = attempt
+            feedback = ""
+            if attempt > 1 and verdict:
+                feedback = (
+                    f"\nAttempt {attempt}. Your previous output FAILED validation: "
+                    f"scores={json.dumps(verdict.get('scores', {}))} "
+                    f"summary={verdict.get('summary', '')} "
+                    f"reason={verdict.get('reason', '')}. Fix every failed criterion before resubmitting."
+                )
             router_output = await call_agent(
                 ROUTER_SYSTEM_PROMPT,
-                context + f"\nAttempt {attempt}: produce the router output.",
+                context + f"\nAttempt {attempt}: produce the router output." + feedback,
                 cfg["model"],
             )
             validator_output = await call_agent(
