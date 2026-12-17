@@ -20,7 +20,7 @@ from mistralai.workflows.core.auth import RunAs
 @workflows.activity(start_to_close_timeout=timedelta(minutes=2))
 async def resolve_config() -> dict:
     return {
-        "model": os.environ.get("LOOP_MODEL", "mistral-large-latest"),
+        "model": os.environ.get("LOOP_MODEL", "mistral-large-latest").strip().replace("_", "-"),
         "context_page_id": os.environ.get("NOTION_CONTEXT_PAGE_ID", ""),
         "log_page_id": os.environ.get("NOTION_LOG_PAGE_ID", ""),
         "dashboard_url": os.environ.get("DASHBOARD_URL", "").rstrip("/"),
