@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="760" height="520" viewBox="0 0 760 520" font-family="system-ui, sans-serif">
-<rect width="1760" height="520" fill="#ffffff"/>
+<rect width="760" height="520" fill="#ffffff"/>
 <text x="380.0" y="34" text-anchor="middle" font-size="19" font-weight="700" fill="#1a1a1a">Per-node BOM composition (full value, MAD, midpoints)</text>
 <path d="M 250 260 L 250.0 90.0 A 170 170 0 0 1 420.0 260.4 Z" fill="#4f7cff" stroke="#fff" stroke-width="2"/>
 <text x="394.4" y="115.9" text-anchor="start" font-size="12.5" fill="#222">Soil probes x2: 850 MAD (25%)</text>
