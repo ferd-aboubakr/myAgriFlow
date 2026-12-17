@@ -121,6 +121,8 @@ async def notion_append_blocks(page_id: str, markdown: str) -> str:
     token = os.environ.get("NOTION_TOKEN", "")
     if not token or not page_id:
         return "skipped: NOTION_TOKEN or page id not set"
+    if not re.fullmatch(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}|[0-9a-fA-F]{32}", page_id):
+        return f"skipped: page id is not a Notion UUID (len={len(page_id)}, head={page_id[:8]!r})"
     url = f"https://api.notion.com/v1/blocks/{page_id}/children"
     headers = {
         "Authorization": f"Bearer {token}",
