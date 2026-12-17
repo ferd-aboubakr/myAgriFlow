@@ -126,12 +126,12 @@ async def notion_append_blocks(page_id: str, markdown: str) -> str:
     url = f"https://api.notion.com/v1/blocks/{page_id}/children"
     headers = {
         "Authorization": f"Bearer {token}",
-        "Notion-Version": "2022-06-28",
+        "Notion-Version": "2026-12-01",
         "Content-Type": "application/json",
     }
     try:
         async with httpx.AsyncClient(timeout=60, trust_env=False) as http:
-            resp = await http.post(url, headers=headers, json={"children": _markdown_to_blocks(markdown)})
+            resp = await http.patch(url, headers=headers, json={"children": _markdown_to_blocks(markdown)})
             resp.raise_for_status()
         return "ok"
     except httpx.HTTPStatusError as exc:
