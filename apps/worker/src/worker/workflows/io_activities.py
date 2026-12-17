@@ -18,7 +18,6 @@ from mistralai.workflows.client import get_mistral_client
 from mistralai.workflows.core.auth import RunAs
 
 
-@workflows.activity(start_to_close_timeout=timedelta(minutes=2))
 def _norm_page_id(value: str) -> str:
     """Accept a raw Notion UUID or a pasted app.notion.com URL and return the UUID."""
     m = re.search(
@@ -28,6 +27,7 @@ def _norm_page_id(value: str) -> str:
     return m.group(1) if m else (value or "").strip()
 
 
+@workflows.activity(start_to_close_timeout=timedelta(minutes=2))
 async def resolve_config() -> dict:
     return {
         "model": os.environ.get("LOOP_MODEL", "mistral-large-latest").strip().replace("_", "-"),
