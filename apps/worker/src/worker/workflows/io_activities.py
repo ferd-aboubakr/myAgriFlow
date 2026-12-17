@@ -130,12 +130,12 @@ async def notion_append_blocks(page_id: str, markdown: str) -> str:
         "Content-Type": "application/json",
     }
     try:
-        async with httpx.AsyncClient(timeout=60) as http:
+        async with httpx.AsyncClient(timeout=60, trust_env=False) as http:
             resp = await http.post(url, headers=headers, json={"children": _markdown_to_blocks(markdown)})
             resp.raise_for_status()
         return "ok"
     except httpx.HTTPStatusError as exc:
-        return f"failed: HTTP {exc.response.status_code} {exc.response.text[:300]}"
+        return f"failed: HTTP {exc.response.status_code} url={url} {exc.response.text[:200]}"
     except Exception as exc:  # never fail the run because the log write failed
         return f"failed: {type(exc).__name__}"
 
@@ -145,7 +145,7 @@ async def push_run_record(run: dict, dashboard_url: str) -> str:
     if not dashboard_url:
         return "skipped: DASHBOARD_URL not set"
     try:
-        async with httpx.AsyncClient(timeout=30) as http:
+        async with httpx.AsyncClient(timeout=30, trust_env=False) as http:
             resp = await http.post(f"{dashboard_url}/api/runs", json=run)
         return "ok" if resp.status_code < 400 else f"failed: HTTP {resp.status_code}"
     except Exception as exc:
