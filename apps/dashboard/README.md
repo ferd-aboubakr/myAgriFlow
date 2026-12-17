@@ -13,19 +13,28 @@ secret is set on the `fieldnode-prod` deployment.
 git clone https://github.com/ferd-aboubakr/myAgriFlow.git
 cd myAgriFlow/apps/dashboard
 
-# 1. scaffold the Studio app (creates mistral.json, apps/web, apps/api, Dockerfiles)
-mistral init fieldnode-dashboard --preset app --caps tanstack-start,fastapi
+# 1. scaffold the Studio app: web + api only (do NOT combine --preset with --caps,
+#    the CLI rejects it; --caps alone is enough, "apps" is added automatically)
+mistral init fieldnode-dashboard --caps tanstack-start,fastapi -y
+
 # 2. overwrite the scaffold files with the drop-in files from this repo
 cp apps/api/main.py apps/api/runs.json <scaffold>/apps/api/
+mkdir -p <scaffold>/apps/web/src/pages <scaffold>/apps/web/src/routes
 cp apps/web/src/pages/Dashboard.tsx <scaffold>/apps/web/src/pages/
-# 3. point the scaffold at a new public repo and push
+cp apps/web/src/routes/index.tsx    <scaffold>/apps/web/src/routes/   # serves Dashboard at /
+
+# 3. point the scaffold at a new empty public repo and push
 git remote add origin https://github.com/ferd-aboubakr/fieldnode-dashboard.git
 git add -A && git commit -m "fieldnode dashboard app" && git push -u origin main
+
 # 4. deploy + publish
 mistral login && mistral context show
 mistral deploy
 mistral apps publish
 ```
+
+Or simply run the one-shot script from the Vibe chat (`deploy-dashboard.sh`),
+which does all of the above.
 
 Then set `DASHBOARD_URL=<printed app URL>` as a secret on the `fieldnode-prod`
 workflow deployment in Mistral Studio and redeploy it once.
