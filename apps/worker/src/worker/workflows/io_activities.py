@@ -7,6 +7,7 @@ outside workflow replay. The workflow module stays pure orchestration.
 from __future__ import annotations
 
 import os
+import re
 import uuid
 from datetime import timedelta
 
@@ -18,11 +19,20 @@ from mistralai.workflows.core.auth import RunAs
 
 
 @workflows.activity(start_to_close_timeout=timedelta(minutes=2))
+def _norm_page_id(value: str) -> str:
+    """Accept a raw Notion UUID or a pasted app.notion.com URL and return the UUID."""
+    m = re.search(
+        r"([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9a-fA-F]{32})",
+        value or "",
+    )
+    return m.group(1) if m else (value or "").strip()
+
+
 async def resolve_config() -> dict:
     return {
         "model": os.environ.get("LOOP_MODEL", "mistral-large-latest").strip().replace("_", "-"),
-        "context_page_id": os.environ.get("NOTION_CONTEXT_PAGE_ID", ""),
-        "log_page_id": os.environ.get("NOTION_LOG_PAGE_ID", ""),
+        "context_page_id": _norm_page_id(os.environ.get("NOTION_CONTEXT_PAGE_ID", "")),
+        "log_page_id": _norm_page_id(os.environ.get("NOTION_LOG_PAGE_ID", "")),
         "dashboard_url": os.environ.get("DASHBOARD_URL", "").rstrip("/"),
     }
 

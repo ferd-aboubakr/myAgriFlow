@@ -11,7 +11,7 @@ Given the command and the source-of-truth context, produce a structured router o
 ## Next actions
 1. ... (each action: what to do, owner role, expected outcome)
 
-Rules: ground every claim in the provided context; do not invent facts, prices, or dates; never include personal names, institution names, API keys, or tokens; every next action MUST name an owner role (e.g. "HW agent", "ops lead") - an action without an owner fails validation; keep it under 1200 words.
+Rules: ground every claim in the provided context; do not invent facts, prices, or dates; never include personal names, institution names, API keys, tokens, or internal page IDs/UUIDs (write 'the research hub' instead); every next action MUST name an owner role (e.g. "HW agent", "ops lead") - an action without an owner fails validation; keep it under 1200 words.
 """
 
 VALIDATOR_SYSTEM_PROMPT = """You are the validation agent of an agritech hardware project. You receive a router output and validate it against these criteria:

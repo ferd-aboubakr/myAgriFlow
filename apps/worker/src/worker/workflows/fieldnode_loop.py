@@ -103,8 +103,9 @@ class FieldNodeLoopWorkflow:
             return result
 
         context_page = input.context_page_id or cfg["context_page_id"]
+        _ = context_page  # internal ID is never quoted in agent-facing context (public-repo hygiene, C3)
         context = (
-            f"Source-of-truth page ID: {context_page or 'not set'}. "
+            "Source-of-truth: the project's Notion research hub (internal page IDs are never quoted in output). "
             f"Command: {input.cmd}. Run label: {label}. Max validation loops: {input.max_loops}."
         )
 
