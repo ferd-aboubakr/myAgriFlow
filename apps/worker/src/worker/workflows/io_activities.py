@@ -122,6 +122,8 @@ async def notion_append_blocks(page_id: str, markdown: str) -> str:
             resp = await http.post(url, headers=headers, json={"children": _markdown_to_blocks(markdown)})
             resp.raise_for_status()
         return "ok"
+    except httpx.HTTPStatusError as exc:
+        return f"failed: HTTP {exc.response.status_code} {exc.response.text[:300]}"
     except Exception as exc:  # never fail the run because the log write failed
         return f"failed: {type(exc).__name__}"
 
